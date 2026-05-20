@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>조선팔도 구휼지도</title>
+    
+    <!-- 조선시대 분위기를 위한 눈누 폰트 연동 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
+
+    <!-- 카카오맵 API (실제 작동을 위해서는 본인의 발급받은 APPKEY를 아래 'YOUR_APPKEY_HERE' 자리에 넣으셔야 합니다) -->
+    <!-- 테스트용으로 키가 없어도 스크립트 에러로 화면이 깨지지 않게 기본 레이아웃을 잡아두었습니다 -->
+    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=YOUR_APPKEY_HERE"></script>
+
+    <style>
+        :root {
+            --dirt-wood: #5D4037;
+            --bg-jumak: #EFEBE9;
+        }
+
+        body {
+            background-color: var(--bg-jumak);
+            font-family: 'Nanum Myeongjo', serif;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 주막 게시판 컨테이너 */
+        .container {
+            background-color: #F5F5DC; /* 빛바랜 한지 색상 */
+            border: 4px double var(--dirt-wood);
+            border-radius: 4px;
+            padding: 25px 15px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            box-sizing: border-box;
+        }
+
+        .header {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .character {
+            width: 70px;
+            height: 70px;
+            background-color: #D7CCC8;
+            border-radius: 50%;
+            margin: 0 auto 10px auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            border: 2px dashed var(--dirt-wood);
+        }
+
+        /* 대롱대롱 흔들리는 낡은 주막 간판 */
+        .shabby-signboard {
+            background-color: #D7CCC8; 
+            border: 3px double var(--dirt-wood);
+            padding: 12px 5px;
+            margin: 10px auto;
+            width: 85%;
+            box-shadow: 3px 6px 12px rgba(0, 0, 0, 0.25);
+            
+            transform-origin: 5% 10%; 
+            transform: rotate(6deg); 
+            animation: dangle 4s ease-in-out infinite alternate;
+            position: relative;
+        }
+
+        .shabby-signboard::before {
+            content: '📌';
+            position: absolute;
+            top: -7px;
+            left: 4%;
+            font-size: 1.1rem;
+            filter: sepia(50%);
+        }
+
+        .shabby-signboard h2 {
+            font-family: 'East Sea Dokdo', cursive;
+            font-size: 2.4rem;
+            font-weight: bold;
+            color: #3E2723;
+            letter-spacing: 2px;
+            margin: 0 !important;
+            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.7);
+        }
+
+        .shabby-signboard:hover {
+            animation: shake-heavy 0.4s ease-in-out infinite alternate;
+        }
+
+        @keyframes dangle {
+            0% { transform: rotate(4deg); }
+            100% { transform: rotate(8deg); }
+        }
+
+        @keyframes shake-heavy {
+            0% { transform: rotate(7deg) translateY(0); }
+            100% { transform: rotate(10deg) translateY(3px); }
+        }
+
+        .beggar-text {
+            font-size: 0.85rem;
+            color: #5D4037;
+            margin-top: 10px;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        /* ===================================================
+           ★ 핵심: 조선시대 감성 카카오맵 영역
+        ====================================================== */
+        .map-wrapper {
+            position: relative;
+            margin-top: 15px;
+            border: 3px solid var(--dirt-wood);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+            background: #e0dbcd; /* 지도 로딩 전 한지색 배경 */
+        }
+
+        #map {
+            width: 100%;
+            height: 350px; /* 스마트폰에서도 보기 적당한 높이 */
+            
+            /* 현대적인 지도를 조선시대 한지/지도 느낌으로 바꾸는 치트키 (흑백+세피아 필터) */
+            filter: sepia(40%) contrast(95%) grayscale(20%);
+        }
+
+        /* 지도 위를 장식하는 주막 낙서 스타일 커스텀 오버레이 */
+        .custom-overlay {
+            background: #FFF8E1;
+            border: 2px solid #8D6E63;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #3E2723;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        
+        .custom-overlay::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 6px 6px 0;
+            border-style: solid;
+            border-color: #8D6E63 transparent;
+            display: block;
+            width: 0;
+        }
+
+        .footer-text {
+            margin-top: 15px;
+            font-size: 0.75rem;
+            color: #795548;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- 상단 헤더 및 움직이는 간판 -->
+        <div class="header">
+            <div class="character">乞</div> <!-- 거지 걸(乞) 자를 넣어 처량함 강조 -->
+            <div class="shabby-signboard">
+                <h2>조선팔도 구휼지도</h2>
+            </div>
+            <p class="beggar-text">"나리... 어디로 가야 주린 배를 채울 수 있사옵니까..."</p>
+        </div>
+
+        <!-- 카카오맵이 들어가는 자리 -->
+        <div class="map-wrapper">
+            <div id="map"></div>
+        </div>
+
+        <p class="footer-text">※ 엽전을 터치하면 해당 구휼소(대피소/급식소) 정보가 나오옵니다.</p>
+    </div>
+
+    <!-- 카카오맵 작동 스크립트 -->
+    <script>
+        // 지도 초기화 설정
+        var mapContainer = document.getElementById('map'), 
+            mapOption = { 
+                center: new kakao.maps.LatLng(37.5665, 126.9780), // 초기 중심 좌표 (서울시청 근처)
+                level: 5 // 지도 확대 레벨 (적당히 구휼소 동네가 다 보이게 설정)
+            };
+
+        // 지도를 생성합니다
+        var map = new kakao.maps.Map(mapContainer, mapOption);
+
+        // 예시 구휼소 데이터 (나중에 실제 공공데이터 위경도로 매핑하시면 됩니다!)
+        var reliefPositions = [
+            {
+                title: '한양 제일 주막 (무료 죽 배급)',
+                latlng: new kakao.maps.LatLng(37.5675, 126.9790)
+            },
+            {
+                title: '의금부 앞 구휼마당 (주먹밥)',
+                latlng: new kakao.maps.LatLng(37.5655, 126.9765)
+            }
+        ];
+
+        // 구휼소 마커 표시하기
+        for (var i = 0; i < reliefPositions.length; i ++) {
+            
+            // 거지 테마에 맞춘 커스텀 마커 이미지 설정 (원하시면 엽전이나 밥그릇 이미지 URL로 교체 가능)
+            var imageSrc = "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png", 
+                imageSize = new kakao.maps.Size(24, 35), 
+                markerImage = new kakao.maps.MarkerImage(imageSrc, imageSize); 
+            
+            // 마커를 생성합니다
+            var marker = new kakao.maps.Marker({
+                map: map, 
+                position: reliefPositions[i].latlng, 
+                title : reliefPositions[i].title,
+                image : markerImage 
+            });
+
+            // 마커 위에 띄울 처량한 말풍선(커스텀 오버레이) 생성
+            var content = '<div class="custom-overlay">' +
+                          '  <span>' + reliefPositions[i].title + '</span>' +
+                          '</div>';
+
+            var customOverlay = new kakao.maps.CustomOverlay({
+                position: reliefPositions[i].latlng,
+                content: content,
+                yAnchor: 2.3
+            });
+            
+            customOverlay.setMap(map);
+        }
+    </script>
+</body>
+</html>
